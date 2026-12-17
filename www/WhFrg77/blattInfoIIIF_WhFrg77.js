@@ -1,20 +1,19 @@
 // Image sources for Willehalm-Fragment 77, keyed by the `img` stems in blattInfo.json.
-// Values are either a UB Bern IIIF image GUID, or a local image path
-// (relative to whfrg77.html), which osdViewer.js shows as a single static image.
+// Values are UB Bern IIIF v3 image GUIDs (osdViewer.js builds the info.json URL).
 //
-// - WhFrg77_1_* (Berlin): UB Bern IIIF v3, from the TIFFs.
-//   Source: sequence-01520d0c-0a79-4c03-8584-7a6f7074e36b-images.csv (sequence wh_frg77).
-// - WhFrg77_2_* (Budapest): rendered from the supplied PDFs, served locally.
+// Source: sequence-01520d0c-0a79-4c03-8584-7a6f7074e36b-images.csv (sequence wh_frg77).
+// - WhFrg77_1_* : Berlin leaves, from the TIFFs.
+// - WhFrg77_2_* : Budapest leaves, imported from the black-and-white PDF scans.
 var blattInfoIIIF_WhFrg77 = {
 	"WhFrg77_1_1r": "07195384-b1d3-4d21-8ad6-089b0f015399",
 	"WhFrg77_1_1v": "a8421ee3-1311-4522-96f7-8bffd4ffb8ea",
-	"WhFrg77_2_2r": "images/WhFrg77_2_2r.png",
-	"WhFrg77_2_2v": "images/WhFrg77_2_2v.png",
-	"WhFrg77_2_3r": "images/WhFrg77_2_3r.png",
-	"WhFrg77_2_3v_6r": "images/WhFrg77_2_3v_6r.png",
-	"WhFrg77_2_6v": "images/WhFrg77_2_6v.png",
-	"WhFrg77_2_7r": "images/WhFrg77_2_7r.png",
-	"WhFrg77_2_7v": "images/WhFrg77_2_7v.png",
+	"WhFrg77_2_2r": "d1d2c649-d8e4-461a-b17e-a94d85f3bc96",
+	"WhFrg77_2_2v": "058fbe58-de49-4b2b-b8c7-0355f49738e8",
+	"WhFrg77_2_3r": "075808c1-048f-43c1-949e-dbfcf318ae93",
+	"WhFrg77_2_3v_6r": "622b54ac-f1a3-4855-908d-4aec0ea1cfce",
+	"WhFrg77_2_6v": "07e7f61a-18c1-49da-af23-6d72d4c2a224",
+	"WhFrg77_2_7r": "d73a07bc-9331-482a-916a-f0462c65a13c",
+	"WhFrg77_2_7v": "1dbb7d26-b9fa-48e6-8db0-c0a47a1cd969",
 	"WhFrg77_1_8r": "96fb52b2-d33b-42f5-a443-653d9ef103ef",
 	"WhFrg77_1_8v": "69c92af0-11bf-4786-8e1c-bd70b78e09bc",
 };

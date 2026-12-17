@@ -18,9 +18,8 @@
 //       (c) a blank sentinel (transparent.png / blind.gif / #) — that side
 //           renders empty.
 //     Mapping VALUES may themselves be a bare GUID (built into a UB Bern v3
-//     info.json URL), an absolute ".../info.json" URL (used as-is — how the
-//     ONB mapping works), or a relative path to a local .jpg/.png (shown as a
-//     single static image — how the WhFrg77 PDF scans work).
+//     info.json URL) or an absolute ".../info.json" URL (used as-is — how the
+//     ONB mapping works).
 //
 //   Both folios are stitched into ONE OpenSeadragon instance (verso left,
 //   recto right, small gap), sharing one zoom/pan canvas, each cropped by
@@ -140,12 +139,10 @@
     return null;
   }
 
-  // A mapping value is a bare GUID, an absolute info.json URL, or a local
-  // image path (returned as an OSD simple-image tile source object).
+  // A mapping value is a bare GUID or an absolute info.json URL.
   function mappingValueToInfoJson(value) {
     if (!value) return null;
     if (/^https?:\/\//i.test(value)) return value;
-    if (/\.(jpg|jpeg|png)$/i.test(value)) return { type: 'image', url: value };
     return IIIF_V3_BASE + value + '/info.json';
   }
 
@@ -163,28 +160,18 @@
   var NO_CROP = { x: 0, y: 0, w: 100, h: 100 };
 
   function cropFor(source) {
-    if (typeof source !== 'string') return null;
     var m = source.match(/\/([^\/]+)\/info\.json$/i);
     return m ? GUID_CROP_PCT[m[1]] || null : null;
   }
 
-  // Raw pixel size { width, height } of an info.json or a simple-image
-  // source, or null on failure. Cached: renderSpread runs on every page
-  // turn, but a master's dimensions never change.
+  // Raw pixel size { width, height } from an info.json, or null on failure.
+  // Cached: renderSpread runs on every page turn, but a master's dimensions
+  // never change.
   var _dimsCache = {};
-  function fetchDims(source) {
-    if (!source) return Promise.resolve(null);
-    var url = typeof source === 'string' ? source : source.url;
+  function fetchDims(url) {
+    if (!url) return Promise.resolve(null);
     if (_dimsCache[url] !== undefined) return Promise.resolve(_dimsCache[url]);
-    var p = typeof source === 'string'
-      ? fetch(url).then(function (r) { return r.ok ? r.json() : null; })
-      : new Promise(function (resolve) {
-          var img = new Image();
-          img.onload = function () { resolve({ width: img.naturalWidth, height: img.naturalHeight }); };
-          img.onerror = function () { resolve(null); };
-          img.src = url;
-        });
-    return p.then(function (d) {
+    return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       var dims = d && d.width && d.height ? { width: d.width, height: d.height } : null;
       _dimsCache[url] = dims;
       return dims;
