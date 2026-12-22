@@ -1,8 +1,8 @@
 // IIIF + OpenSeadragon viewer wrapper for the Parzival-Skriptorium manuscripts.
 //
 // Ported from the sibling wellcome-schreiber repo (crop table and
-// height-normalized spread layout included; no per-manuscript scale table)
-// and extended so one wrapper serves all viewers:
+// height-normalized spread layout included) and extended so one wrapper
+// serves all viewers:
 //
 // Contract:
 //   window.renderSpread(containerId, leftInput, rightInput)
@@ -24,9 +24,20 @@
 //   Both folios are stitched into ONE OpenSeadragon instance (verso left,
 //   recto right, small gap), sharing one zoom/pan canvas, each cropped by
 //   GUID_CROP_PCT and scaled so their visible areas share top and bottom
-//   edges. Missing/blank sides
+//   edges (or, with window.osdPhysicalScale, to a common cm scale).
+//   Missing/blank sides
 //   render empty; per-side errors are surfaced without breaking the other.
 //   Idempotent: each call tears down the previous viewer.
+//
+// Per-page settings (optional globals, read on every render):
+//   window.osdInitialZoom — size on first display, relative to the Munich
+//     Wilhelm von Orlens (Cgm 63 = 1): at 1 one viewport unit fills the
+//     viewer height. Without osdPhysicalScale, a unit is the folio height.
+//   window.osdPhysicalScale = { unitCm, defaultPxPerCm, pxPerCm: { guid: n } }
+//     — lays the folios out to scale instead of height-normalizing them:
+//     one viewport unit is unitCm centimetres, each image measured at its
+//     pxPerCm (or defaultPxPerCm). For fragments photographed at different
+//     distances.
 //
 // Depends on: OpenSeadragon (CDN <script> in the consuming page) and, for
 // path-form inputs, a window.blattInfoIIIF_* mapping loaded before this file.
@@ -55,6 +66,12 @@
   // uncropped view.
   var GUID_CROP_PCT = {
     // 'image-guid': { x: 0, y: 0, w: 100, h: 100 },
+    // Willehalm-Fragment 77, Budapest photos: crop to the fragment, dropping
+    // the mount and the neighbouring leaves around it.
+    '07195384-b1d3-4d21-8ad6-089b0f015399': { x: 0, y: 25, w: 97, h: 55 },  // 1r
+    'a8421ee3-1311-4522-96f7-8bffd4ffb8ea': { x: 6, y: 37, w: 94, h: 44 },  // 1v
+    '96fb52b2-d33b-42f5-a443-653d9ef103ef': { x: 0, y: 39, w: 85, h: 40 },  // 8r
+    '69c92af0-11bf-4786-8e1c-bd70b78e09bc': { x: 0, y: 23, w: 100, h: 50 }, // 8v
   };
 
   // Suppress the browser's default blue focus ring on the OSD canvas.
@@ -159,9 +176,23 @@
 
   var NO_CROP = { x: 0, y: 0, w: 100, h: 100 };
 
-  function cropFor(source) {
+  function imageId(source) {
     var m = source.match(/\/([^\/]+)\/info\.json$/i);
-    return m ? GUID_CROP_PCT[m[1]] || null : null;
+    return m ? m[1] : null;
+  }
+
+  function cropFor(source) {
+    return GUID_CROP_PCT[imageId(source)] || null;
+  }
+
+  // Height of a folio's visible (cropped) area in viewport units: 1, or its
+  // size in units of osdPhysicalScale.unitCm when the page lays out to scale.
+  function folioHeight(source, dims) {
+    var phys = window.osdPhysicalScale;
+    if (!phys || !dims) return 1;
+    var crop = cropFor(source) || NO_CROP;
+    var pxPerCm = (phys.pxPerCm && phys.pxPerCm[imageId(source)]) || phys.defaultPxPerCm;
+    return dims.height * crop.h / 100 / pxPerCm / phys.unitCm;
   }
 
   // Raw pixel size { width, height } from an info.json, or null on failure.
@@ -182,17 +213,18 @@
   }
 
   // OSD tile-source config placing one folio so that its VISIBLE (cropped)
-  // area spans y = 0..1 and starts at x = visibleX. OSD's `clip` only culls
-  // tiles outside the rect — it does not rescale or reposition the item,
-  // whose bounds still come from the full master — so the item is scaled
-  // to height 100/crop.h and shifted up/left by the cropped-off margins.
+  // area spans y = 0..visibleH and starts at x = visibleX. OSD's `clip` only
+  // culls tiles outside the rect — it does not rescale or reposition the
+  // item, whose bounds still come from the full master — so the item is
+  // scaled to height visibleH * 100/crop.h and shifted up/left by the
+  // cropped-off margins.
   // Returns { config, visibleWidth } (visibleWidth in viewport units, what
   // the next folio butts against). Without dims (fetch failed) the crop is
   // skipped and the aspect ratio falls back to 1.
-  function placeFolio(source, dims, visibleX) {
+  function placeFolio(source, dims, visibleX, visibleH) {
     var crop = (dims && cropFor(source)) || NO_CROP;
     var ar = dims ? dims.width / dims.height : 1;
-    var itemH = 100 / crop.h;
+    var itemH = visibleH * 100 / crop.h;
     var itemW = ar * itemH;
     var config = {
       tileSource: source,
@@ -284,21 +316,37 @@
     // visible areas sit on the same top and bottom edge (viewport height = 1)
     // and their widths follow each image's (cropped) aspect ratio — folios of
     // the same height, possibly differing widths, like a physical bifolium.
-    // Needs each side's dimensions before OSD init, hence the fetch.
+    // With window.osdPhysicalScale each folio gets its true size instead,
+    // top-aligned. Needs each side's dimensions before OSD init, hence the
+    // fetch.
     var seq = ++renderSeq;
     Promise.all([fetchDims(left.infoUrl), fetchDims(right.infoUrl)]).then(function (dims) {
       if (seq !== renderSeq) return;
-      var leftFolio = left.infoUrl ? placeFolio(left.infoUrl, dims[0], 0) : null;
+      var leftH = left.infoUrl ? folioHeight(left.infoUrl, dims[0]) : 0;
+      var rightH = right.infoUrl ? folioHeight(right.infoUrl, dims[1]) : 0;
+      var leftFolio = left.infoUrl ? placeFolio(left.infoUrl, dims[0], 0, leftH) : null;
       var rightX = leftFolio ? leftFolio.visibleWidth + SPREAD_GAP : 0;
-      var rightFolio = right.infoUrl ? placeFolio(right.infoUrl, dims[1], rightX) : null;
+      var rightFolio = right.infoUrl ? placeFolio(right.infoUrl, dims[1], rightX, rightH) : null;
       var tileSources = [];
       if (leftFolio) tileSources.push(leftFolio.config);
       if (rightFolio) tileSources.push(rightFolio.config);
       var spreadWidth = rightFolio ? rightX + rightFolio.visibleWidth : leftFolio.visibleWidth;
-      startViewer(tileSources, new OpenSeadragon.Rect(0, 0, spreadWidth, 1));
+      startViewer(tileSources, spreadWidth, Math.max(leftH, rightH));
     });
 
-    function startViewer(tileSources, visibleBounds) {
+    // The first-display view: osdInitialZoom sets how many viewport units
+    // fill the viewer height (1 / zoom). The spread is centred; one taller
+    // than the view starts at its top edge so the first lines are visible.
+    function homeBounds(viewer, spreadWidth, spreadHeight) {
+      var zoom = window.osdInitialZoom || 1;
+      var size = viewer.viewport.getContainerSize();
+      var viewH = 1 / zoom;
+      var viewW = viewH * (size.y ? size.x / size.y : 1);
+      var y = spreadHeight <= viewH ? (spreadHeight - viewH) / 2 : 0;
+      return new OpenSeadragon.Rect((spreadWidth - viewW) / 2, y, viewW, viewH);
+    }
+
+    function startViewer(tileSources, spreadWidth, spreadHeight) {
       activeViewer = OpenSeadragon({
         element: containerEl,
         prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@4/build/openseadragon/images/',
@@ -311,12 +359,15 @@
         animationTime: 0.4,
         springStiffness: 15,
         zoomPerScroll: 1.6,
+        // Below OSD's default 0.9 so a small initial zoom (osdInitialZoom < 1)
+        // isn't clamped back up to fill the viewer.
+        minZoomImageRatio: 0.1,
         gestureSettingsMouse: { clickToZoom: false, dblClickToZoom: true },
         gestureSettingsTouch: { clickToZoom: false, dblClickToZoom: true },
         gestureSettingsPen: { clickToZoom: false, dblClickToZoom: true },
       });
-      // Home = the visible spread, not the items' full (uncropped) bounds,
-      // so cropped-off margins don't count when framing. On the first render
+      // Home = homeBounds (the visible spread at osdInitialZoom), not the
+      // items' full (uncropped) bounds. On the first render
       // (e.g. right after DOMContentLoaded) OSD can open before the container
       // has its final size, leaving a blank canvas until the next render.
       // Re-home once open, after a frame, so the spread is framed against
@@ -324,7 +375,7 @@
       // (Overrides this viewer's getHomeBounds — which goHome and the home
       // button use — since Viewport.setHomeBounds is deprecated in OSD 4.)
       var viewer = activeViewer;
-      viewer.viewport.getHomeBounds = function () { return visibleBounds.clone(); };
+      viewer.viewport.getHomeBounds = function () { return homeBounds(viewer, spreadWidth, spreadHeight); };
       viewer.addHandler('open', function () {
         requestAnimationFrame(function () {
           if (viewer.viewport) viewer.viewport.goHome(true);

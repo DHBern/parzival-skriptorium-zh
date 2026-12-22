@@ -2,8 +2,8 @@
 // Values are UB Bern IIIF v3 image GUIDs (osdViewer.js builds the info.json URL).
 //
 // Source: sequence-01520d0c-0a79-4c03-8584-7a6f7074e36b-images.csv (sequence wh_frg77).
-// - WhFrg77_1_* : Berlin leaves, from the TIFFs.
-// - WhFrg77_2_* : Budapest leaves, imported from the black-and-white PDF scans.
+// - WhFrg77_1_* : Budapest (Fragm. K. 554), photographs.
+// - WhFrg77_2_* : Berlin (Bibliothek 60,96), scans imported from the PDFs.
 var blattInfoIIIF_WhFrg77 = {
 	"WhFrg77_1_1r": "07195384-b1d3-4d21-8ad6-089b0f015399",
 	"WhFrg77_1_1v": "a8421ee3-1311-4522-96f7-8bffd4ffb8ea",
@@ -17,4 +17,21 @@ var blattInfoIIIF_WhFrg77 = {
 	"WhFrg77_1_8r": "96fb52b2-d33b-42f5-a443-653d9ef103ef",
 	"WhFrg77_1_8v": "69c92af0-11bf-4786-8e1c-bd70b78e09bc",
 };
+
+// Show all leaves at one scale (see osdViewer.js). The Berlin scans carry a
+// cm ruler: about 118 px/cm. The Budapest photos were taken from different
+// distances and have no ruler; their px/cm is derived from the ruled line
+// spacing, which is the same on every leaf (53 px on the Berlin scans).
+// One viewport unit = 5 cm, about the height of a Berlin strip.
+var osdPhysicalScale = {
+	unitCm: 5,
+	defaultPxPerCm: 118,
+	pxPerCm: {
+		"07195384-b1d3-4d21-8ad6-089b0f015399": 269, // 1r, 121 px line spacing
+		"a8421ee3-1311-4522-96f7-8bffd4ffb8ea": 249, // 1v, 112 px
+		"96fb52b2-d33b-42f5-a443-653d9ef103ef": 245, // 8r, 110 px
+		"69c92af0-11bf-4786-8e1c-bd70b78e09bc": 345, // 8v, 155 px
+	},
+};
+
 if (typeof module !== "undefined") module.exports = blattInfoIIIF_WhFrg77;
