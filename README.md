@@ -1,4 +1,4 @@
-# Das Zürcher Parzival-Skriptorium
+# Das Zürcher Wolfram-Skriptorium
 
 ## [Web publication](https://dhbern.github.io/parzival-skriptorium-zh)
 
@@ -9,6 +9,20 @@
 *Archival version (as-is): Data Science Lab, pdaengeli, 2024-11-04*
 
 *UI improvements, migration to IIIF: Parzival team, domsteinbach, 2026-08-14,* https://github.com/DHBern/parzival-skriptorium-zh/pull/2
+
+## Changelog
+
+### 2026-12
+
+* New viewer for Willehalm-Fragment 77 (Budapest/Berlin)
+* Site renamed to "Zürcher Wolfram-Skriptorium"; manuscripts are now labelled by author and work
+* Navigation: outer arrows jump to the first/last leaf in manuscripts without Abschnitte; arrows are disabled at the beginning and end
+* Fragment viewers: message when a requested leaf does not exist
+* Image display: facing pages aligned by height; initial size set per manuscript
+
+### 2026-08
+
+* New image viewer (OpenSeadragon); page images are loaded via IIIF instead of local files
 
 ## License
 
